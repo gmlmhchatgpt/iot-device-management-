@@ -5,7 +5,7 @@ from tkinter.scrolledtext import ScrolledText
 
 from ws_client import WebSocketManager
 from http_client import HttpClient
-from utilities import AppLogger, DEFAULT_COMMANDS
+from utilities import AppLogger, DEFAULT_COMMANDS, HandshakeHandler, HANDSHAKE_CONFIG
 
 
 class AppUI:
@@ -24,10 +24,13 @@ class AppUI:
 
         self.logger = AppLogger(self._append_log)
         self.http_client = HttpClient(self.logger)
+        self.handshake_handler = HandshakeHandler(self.logger)
         self.ws_manager = WebSocketManager(
             logger=self.logger,
             on_message=self._handle_ws_message,
             on_status_change=self._handle_ws_status_change,
+            handshake_handler=self.handshake_handler,
+            handshake_config=HANDSHAKE_CONFIG,
         )
         self.ws_connected = False
 

@@ -4,6 +4,13 @@ from typing import Callable, Optional
 
 from websocket import WebSocketApp
 
+from utilities import (
+    DEFAULT_CAPABILITIES,
+    DEFAULT_DEVICE_ID,
+    DEFAULT_FIRMWARE_VERSION,
+    build_handshake_message,
+)
+
 
 class WebSocketManager:
     def __init__(
@@ -18,8 +25,10 @@ class WebSocketManager:
         self.ws_app = None
         self.ws_thread = None
         self.connected = False
+        self.handshake_done = False
+        self.auto_handshake_payload = None
 
-    def connect(self, ws_url: str) -> None:
+    def connect(self, ws_url: str, handshake_payload: Optional[dict] = None) -> None:
         if self.connected:
             self.logger.log("WebSocket is already connected.")
             return
@@ -28,6 +37,8 @@ class WebSocketManager:
             self.logger.log("WebSocket URL is empty.")
             return
 
+        self.handshake_done = False
+        self.auto_handshake_payload = handshake_payload if isinstance(handshake_payload, dict) else None
         self.logger.log(f"Connecting to WebSocket: {ws_url}")
 
         def run_ws() -> None:
@@ -57,17 +68,35 @@ class WebSocketManager:
         except Exception as exc:
             self.logger.log(f"Disconnect error: {exc}")
 
-    def send_json(self, payload: dict) -> None:
+    def send_json(self, payload: dict) -> bool:
         if not self.connected or self.ws_app is None:
             self.logger.log("Cannot send via WebSocket: not connected.")
-            return
+            return False
 
         try:
             raw_payload = json.dumps(payload)
             self.ws_app.send(raw_payload)
             self.logger.log(f"Sent WebSocket message: {raw_payload}")
+            return True
         except Exception as exc:
             self.logger.log(f"WebSocket send error: {exc}")
+            return False
+
+    def send_handshake(self, device_id, firmware_version, capabilities) -> bool:
+        try:
+            payload = build_handshake_message(device_id, firmware_version, capabilities)
+        except ValueError as exc:
+            self.logger.log(f"Invalid handshake payload: {exc}")
+            return False
+
+        if not self.connected or self.ws_app is None:
+            self.logger.log("Cannot send handshake: WebSocket is not connected.")
+            return False
+
+        sent = self.send_json(payload)
+        if sent:
+            self.handshake_done = True
+        return sent
 
     def _set_connected(self, value: bool) -> None:
         self.connected = value
@@ -77,6 +106,12 @@ class WebSocketManager:
     def _on_open(self, _ws) -> None:
         self._set_connected(True)
         self.logger.log("WebSocket connected.")
+        payload = self.auto_handshake_payload or {}
+        self.send_handshake(
+            payload.get("deviceId", DEFAULT_DEVICE_ID),
+            payload.get("firmwareVersion", DEFAULT_FIRMWARE_VERSION),
+            payload.get("capabilities", list(DEFAULT_CAPABILITIES)),
+        )
 
     def _on_message(self, _ws, message: str) -> None:
         if self.on_message:
@@ -89,4 +124,5 @@ class WebSocketManager:
 
     def _on_close(self, _ws, close_status_code, close_msg) -> None:
         self._set_connected(False)
+        self.handshake_done = False
         self.logger.log(f"WebSocket closed. code={close_status_code}, message={close_msg}")

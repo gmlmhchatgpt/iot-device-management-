@@ -5,7 +5,14 @@ from tkinter.scrolledtext import ScrolledText
 
 from ws_client import WebSocketManager
 from http_client import HttpClient
-from utilities import AppLogger, DEFAULT_COMMANDS
+from utilities import (
+    AppLogger,
+    DEFAULT_CAPABILITIES,
+    DEFAULT_COMMANDS,
+    DEFAULT_DEVICE_ID,
+    DEFAULT_FIRMWARE_VERSION,
+    build_handshake_message,
+)
 
 
 class AppUI:
@@ -62,7 +69,7 @@ class AppUI:
     def _build_default_commands_section(self) -> None:
         frame = ttk.LabelFrame(self.root, text="Default commands")
         frame.grid(row=1, column=0, sticky="ew", padx=12, pady=6)
-        frame.columnconfigure((0, 1, 2, 3, 4), weight=1)
+        frame.columnconfigure(tuple(range(len(DEFAULT_COMMANDS))), weight=1)
 
         for index, command in enumerate(DEFAULT_COMMANDS, start=1):
             checkbox = ttk.Checkbutton(
@@ -157,6 +164,36 @@ class AppUI:
             self.logger.log(f"Invalid JSON: {exc}")
             return None
 
+    def _get_handshake_payload_from_request(self) -> dict:
+        raw_text = self._get_request_text()
+        default_payload = build_handshake_message(
+            DEFAULT_DEVICE_ID,
+            DEFAULT_FIRMWARE_VERSION,
+            DEFAULT_CAPABILITIES,
+        )
+
+        if not raw_text:
+            return default_payload
+
+        try:
+            payload = json.loads(raw_text)
+        except json.JSONDecodeError:
+            self.logger.log("Invalid JSON in request box; using default handshake payload.")
+            return default_payload
+
+        if not isinstance(payload, dict) or payload.get("type") != "handshake":
+            return default_payload
+
+        try:
+            return build_handshake_message(
+                payload.get("deviceId", DEFAULT_DEVICE_ID),
+                payload.get("firmwareVersion", DEFAULT_FIRMWARE_VERSION),
+                payload.get("capabilities", list(DEFAULT_CAPABILITIES)),
+            )
+        except ValueError as exc:
+            self.logger.log(f"Invalid handshake override: {exc}. Using default handshake payload.")
+            return default_payload
+
     def _handle_ws_message(self, message: str) -> None:
         self.logger.log(f"WebSocket received: {message}")
 
@@ -164,7 +201,10 @@ class AppUI:
         self.ws_connected = connected
 
     def connect(self) -> None:
-        self.ws_manager.connect(self.ws_url_var.get().strip())
+        self.ws_manager.connect(
+            self.ws_url_var.get().strip(),
+            handshake_payload=self._get_handshake_payload_from_request(),
+        )
 
     def disconnect(self) -> None:
         self.ws_manager.disconnect()
@@ -172,6 +212,13 @@ class AppUI:
     def send_websocket(self) -> None:
         payload = self._parse_request_json()
         if payload is None:
+            return
+        if isinstance(payload, dict) and payload.get("type") == "handshake":
+            self.ws_manager.send_handshake(
+                payload.get("deviceId", DEFAULT_DEVICE_ID),
+                payload.get("firmwareVersion", DEFAULT_FIRMWARE_VERSION),
+                payload.get("capabilities", list(DEFAULT_CAPABILITIES)),
+            )
             return
         self.ws_manager.send_json(payload)
 

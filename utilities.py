@@ -1,7 +1,34 @@
 from datetime import datetime
 
 
+DEFAULT_DEVICE_ID = "device-001"
+DEFAULT_FIRMWARE_VERSION = "1.0.0"
+DEFAULT_CAPABILITIES = ["telemetry", "alerts"]
+
+
+def build_handshake_message(device_id, firmware_version, capabilities):
+    if not device_id:
+        raise ValueError("Handshake deviceId cannot be empty.")
+    if capabilities is None or not isinstance(capabilities, list):
+        raise ValueError("Handshake capabilities must be a list.")
+
+    return {
+        "type": "handshake",
+        "deviceId": device_id,
+        "firmwareVersion": firmware_version,
+        "capabilities": list(capabilities),
+    }
+
+
 DEFAULT_COMMANDS = [
+    {
+        "name": "Handshake",
+        "payload": build_handshake_message(
+            DEFAULT_DEVICE_ID,
+            DEFAULT_FIRMWARE_VERSION,
+            DEFAULT_CAPABILITIES,
+        ),
+    },
     {
         "name": "Ping",
         "payload": {

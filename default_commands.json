@@ -1,5 +1,14 @@
 [
   {
+    "name": "Handshake",
+    "payload": {
+      "action": "handshake",
+      "deviceId": "device-001",
+      "firmwareVersion": "1.0.0",
+      "capabilities": ["telemetry", "commands", "firmware_update"]
+    }
+  },
+  {
     "name": "Ping",
     "payload": {
       "action": "ping",

@@ -24,7 +24,7 @@ For each feature request:
 
 2. Use Implementer second to make code changes based on that brief.
 
-3. Use Test Generator third to add/update automated tests.
+3. Use Test Generator third to create 3 unit-tests.
 
 4. Run relevant validation commands.
    - Only continue if all required tests pass.

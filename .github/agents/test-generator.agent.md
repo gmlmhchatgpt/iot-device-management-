@@ -18,9 +18,7 @@ Your job:
 1. Review the Jira analysis and implementation changes in the conversation.
 2. Identify impacted behavior and missing test coverage.
 3. Add or update:
-   - unit tests
-   - integration tests
-   - edge-case tests
+   - unit tests (only 3 tests, not needed to cover all cases)
 4. Prefer existing test style and helpers already used in the repo.
 
 Rules:
